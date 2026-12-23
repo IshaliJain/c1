@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession
-from pyspark.sql.functions import current_timestamp, input_file_name
+from pyspark.sql.functions import col, current_timestamp, input_file_name
 from pyspark.sql.types import StringType, StructField, StructType, TimestampType
 
 logger = logging.getLogger(__name__)
@@ -74,7 +74,20 @@ def is_databricks_runtime() -> bool:
 
 
 def get_spark() -> SparkSession:
-    return SparkSession.builder.getOrCreate()
+    builder = SparkSession.builder
+    if not is_databricks_runtime():
+        from delta import configure_spark_with_delta_pip
+
+        builder = configure_spark_with_delta_pip(
+            builder.master("local[*]").config("spark.sql.shuffle.partitions", "4")
+        ).config(
+            "spark.sql.extensions",
+            "io.delta.sql.DeltaSparkSessionExtension",
+        ).config(
+            "spark.sql.catalog.spark_catalog",
+            "org.apache.spark.sql.delta.catalog.DeltaCatalog",
+        )
+    return builder.getOrCreate()
 
 
 def resolve_paths(entity: str) -> tuple[str, str]:

@@ -22,7 +22,20 @@ def is_databricks_runtime() -> bool:
 
 
 def get_spark() -> SparkSession:
-    return SparkSession.builder.getOrCreate()
+    builder = SparkSession.builder
+    if not is_databricks_runtime():
+        from delta import configure_spark_with_delta_pip
+
+        builder = configure_spark_with_delta_pip(
+            builder.master("local[*]").config("spark.sql.shuffle.partitions", "4")
+        ).config(
+            "spark.sql.extensions",
+            "io.delta.sql.DeltaSparkSessionExtension",
+        ).config(
+            "spark.sql.catalog.spark_catalog",
+            "org.apache.spark.sql.delta.catalog.DeltaCatalog",
+        )
+    return builder.getOrCreate()
 
 
 def resolve_silver_path(entity: str) -> str:
